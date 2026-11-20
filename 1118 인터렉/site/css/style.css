@@ -1,0 +1,428 @@
+/* =========================================================
+   1. Reset & Base
+   ========================================================= */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html, body { margin: 0; padding: 0; }
+
+body {
+  background: #231212;
+  font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
+}
+
+img { display: block; max-width: none; }
+
+h1, h2, figure, p { margin: 0; }
+
+/* =========================================================
+   2. Layout (최대 1920px, 16:9)
+   - 모든 수치는 1920px 디자인 기준 px 값이며
+     --u (= 컨테이너 너비 / 1920) 를 곱해 비율 유지
+   - 장면 하나 = .scene-track 하나 (장면마다 독립된 스크롤 구간)
+   ========================================================= */
+.page {
+  --scene-h: max(calc(min(100vw, 1920px) * 9 / 16), 100vh);   /* 장면 높이 (화면보다 작지 않게) */
+  width: 100%;
+  max-width: 1920px;
+  margin: 0 auto;
+}
+
+/* 장면 1개의 스크롤 구간 : 장면 높이 + 전환용 스크롤 거리 */
+.scene-track {
+  --scroll-distance: 100vh;          /* ★ 장면 1개 전환에 쓰는 스크롤 양 (줄이면 빨라짐) */
+  height: calc(var(--scene-h) + var(--scroll-distance));
+  view-timeline: --track block;      /* 이 트랙의 스크롤 진행도 (자식 애니메이션이 참조) */
+}
+
+/* 다음 장면이 이전 장면의 고정 위치에 그대로 겹치도록 끌어올림 */
+.scene-track + .scene-track {
+  margin-top: calc(var(--scene-h) * -1);
+}
+
+.scene {
+  --u: calc(100cqw / 1920);
+  container-type: inline-size;
+  position: sticky;                  /* 스크롤 동안 화면에 고정 */
+  top: 0;
+  width: 100%;
+  height: var(--scene-h);
+  z-index: var(--z, 1);              /* 앞 장면이 위에 쌓임 : 다음 장면은 아래에서 미리 그려짐 */
+  overflow: hidden;
+  background: #231212;
+}
+
+/* 공통: 씬 내부 절대 배치 요소 */
+.scene__bg,
+.scene__year,
+.scene__phone,
+.progress,
+.progress__bar > img,
+.progress__label,
+.progress__label > img {
+  position: absolute;
+}
+
+.scene__year img,
+.scene__phone img,
+.progress img {
+  height: auto;
+}
+
+/* =========================================================
+   3. 장면별 값 (from = 장면 시작 상태 / to = 장면 끝 상태)
+   - 단위 없는 숫자 = 1920px 기준 px
+   - fill  : 프로그레스 채움 너비
+   - label : 라벨 묶음의 left 좌표
+   - text  : 라벨 텍스트 이미지 너비
+   - phone : 휴대폰 이미지 left / 너비 / top(생략 시 0)
+   - z     : 쌓임 순서. 앞 장면일수록 커야 함 (장면 N → 100 - N). 새 장면은 이전 값보다 1 작게
+   ========================================================= */
+.scene--1 {   /* 2008 → 2010 */
+  --z: 99;
+  --fill-from: 97;   --fill-to: 194;
+  --label-from: 52;  --label-to: 153;
+  --text-from-w: 99; --text-to-w: 102;
+  --phone-from-left: 146; --phone-from-w: 1539;
+  --phone-to-left: 40;    --phone-to-w: 1794;
+}
+
+.scene--2 {   /* 2010 → 2013 */
+  --z: 98;
+  --fill-from: 194;  --fill-to: 291;
+  --label-from: 153; --label-to: 251;
+  --text-from-w: 102; --text-to-w: 103;
+  --phone-from-left: 40;  --phone-from-w: 1794;
+  --phone-to-left: 80;    --phone-to-w: 1665;
+}
+
+.scene--3 {   /* 2013 → 2015 */
+  --z: 97;
+  --fill-from: 291;  --fill-to: 388;
+  --label-from: 251; --label-to: 348;
+  --text-from-w: 103; --text-to-w: 103;
+  --phone-from-left: 80;  --phone-from-w: 1665;
+  --phone-to-left: 379;   --phone-to-w: 1019;
+}
+
+.scene--4 {   /* 2015 → 2018 */
+  --z: 96;
+  --fill-from: 388;  --fill-to: 485;
+  --label-from: 348; --label-to: 442;
+  --text-from-w: 103; --text-to-w: 102;
+  --phone-from-left: 379; --phone-from-w: 1019;
+  --phone-to-left: 537;   --phone-to-w: 874;  --phone-to-top: 153;
+}
+
+.scene--5 {   /* 2018 → 2020 */
+  --z: 95;
+  --fill-from: 485;  --fill-to: 582;
+  --label-from: 442; --label-to: 542;
+  --text-from-w: 102; --text-to-w: 103;
+  --phone-from-left: 537; --phone-from-w: 874;  --phone-from-top: 153;
+  --phone-to-left: 495;   --phone-to-w: 1430;   --phone-to-top: 206;
+}
+
+.scene--6 {   /* 2020 → 2022 */
+  --z: 94;
+  --fill-from: 582;  --fill-to: 679;
+  --label-from: 542; --label-to: 639;
+  --text-from-w: 103; --text-to-w: 102;
+  --phone-from-left: 495; --phone-from-w: 1430; --phone-from-top: 206;
+  --phone-to-left: 494;   --phone-to-w: 918;   --phone-to-top: 4;
+}
+
+.scene--7 {   /* 2022 → 2024 */
+  --z: 93;
+  --fill-from: 679;  --fill-to: 776;
+  --label-from: 639; --label-to: 736;
+  --text-from-w: 102; --text-to-w: 103;
+  --phone-from-left: 494; --phone-from-w: 918;  --phone-from-top: 4;
+  --phone-to-left: 436;   --phone-to-w: 959;    --phone-to-top: 2;
+}
+
+.scene--8 {   /* 2024 → 2026 */
+  --z: 92;
+  --fill-from: 776;  --fill-to: 873;
+  --label-from: 736; --label-to: 833;
+  --text-from-w: 103; --text-to-w: 103;
+  --phone-from-left: 436; --phone-from-w: 959;  --phone-from-top: 2;
+  --phone-to-left: 465;   --phone-to-w: 996;    --phone-to-top: 109;
+}
+
+/* =========================================================
+   4. 배경 라인 일러스트
+   ========================================================= */
+.scene__bg {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* =========================================================
+   5. 연도
+   ========================================================= */
+.scene__year {
+  left: 0;
+  top: calc(var(--u) * 215);
+  width: 100%;
+}
+
+.scene__year-img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+}
+
+.scene__year-img--from { opacity: 0.95; }
+.scene__year-img--to   { opacity: 0.01; }
+
+/* =========================================================
+   6. 휴대폰 이미지
+   ========================================================= */
+.scene__phone {
+  inset: 0;
+}
+
+.scene__phone-img {
+  position: absolute;
+}
+
+.scene__phone-img--from {
+  top: calc(var(--u) * var(--phone-from-top, 0));
+  left: calc(var(--u) * var(--phone-from-left));
+  width: calc(var(--u) * var(--phone-from-w));
+  opacity: 1;
+}
+
+.scene__phone-img--to {
+  top: calc(var(--u) * var(--phone-to-top, 0));
+  left: calc(var(--u) * var(--phone-to-left));
+  width: calc(var(--u) * var(--phone-to-w));
+  opacity: 0.01;
+}
+
+/* =========================================================
+   7. 프로그레스 영역 (상단 바 + 라벨)
+   ========================================================= */
+.progress {
+  inset: 0 0 auto 0;
+  height: 0;
+}
+
+/* 트랙 */
+.progress__track {
+  left: calc(var(--u) * 32);
+  top: calc(var(--u) * 50);
+  width: calc(var(--u) * 1856);
+  height: calc(var(--u) * 14);
+}
+
+/* 진행 바 : 래퍼 폭이 늘어나며 이미지가 드러남 */
+.progress__fill {
+  position: absolute;
+  left: calc(var(--u) * 32);
+  top: calc(var(--u) * 50);
+  width: calc(var(--u) * var(--fill-to));
+  height: calc(var(--u) * 14);
+  overflow: hidden;
+  border-radius: calc(var(--u) * 7);
+}
+
+.progress__fill img {
+  width: calc(var(--u) * var(--fill-to));
+  height: calc(var(--u) * 14);
+  transform: translateX(calc(var(--u) * (var(--fill-from) - var(--fill-to))));
+}
+
+/* 라벨 묶음 : 화살표(상단) + 박스 + 텍스트 (좌표는 묶음 기준) */
+.progress__label {
+  left: calc(var(--u) * var(--label-from));
+  top: calc(var(--u) * 80);
+  width: calc(var(--u) * 147);
+  height: calc(var(--u) * 54);
+}
+
+.progress__arrow {
+  left: calc(var(--u) * 66);       /* (147 - 14) / 2 */
+  top: 0;
+  width: calc(var(--u) * 14);
+  height: calc(var(--u) * 12);
+}
+
+.progress__label-bg {
+  left: 0;
+  top: calc(var(--u) * 22);
+  width: calc(var(--u) * 147);
+  height: calc(var(--u) * 32);
+}
+
+/* 텍스트 : 박스 중앙 정렬 */
+.progress__label-text {
+  top: calc(var(--u) * 29);        /* 22 + (32 - 18) / 2 */
+  height: calc(var(--u) * 18);
+}
+
+.progress__label-text--from {
+  left: calc(var(--u) * (147 - var(--text-from-w)) / 2);
+  width: calc(var(--u) * var(--text-from-w));
+}
+
+.progress__label-text--to {
+  left: calc(var(--u) * (147 - var(--text-to-w)) / 2);
+  width: calc(var(--u) * var(--text-to-w));
+  opacity: 0.01;
+}
+
+/* =========================================================
+   8. 스크롤 인터랙션 (CSS Scroll-driven Animations, JS 없음)
+   - 각 .scene-track 의 스크롤 진행도에만 반응
+   - 트랙이 화면 상단에 고정되는 구간(= --scroll-distance) 동안 재생
+   - 구간 내 0~15% : 시작 상태 유지 / 15~60% : 전환(이전 이미지 사라짐 → 다음 이미지 나타남) / 60~100% : 끝 상태 유지
+   ========================================================= */
+@supports (animation-timeline: view()) {
+
+  .scene__year-img,
+  .scene__phone-img,
+  .progress__fill img,
+  .progress__label,
+  .progress__label-text {
+    animation-duration: 1s;               /* 스크롤 타임라인에서는 무시됨 */
+    animation-timing-function: ease-in-out;
+    animation-fill-mode: both;
+    animation-timeline: --track;
+    animation-range: cover 100vh cover calc(100vh + var(--scroll-distance));
+  }
+
+  /* 2번째 이후 장면 : 화면 상단에 고정되는 순간까지 숨김
+     (아래에서 미리 올라와 이전 장면을 덮는 현상 방지) */
+  .scene-track:not(:last-child) .scene {
+    animation: scene-hide 1s linear forwards;
+    animation-timeline: --track;
+    animation-range: cover calc(100vh + var(--scroll-distance) - 1px) cover calc(100vh + var(--scroll-distance));
+  }
+
+  /* 프로그레스 바 + 라벨 묶음 : 함께 오른쪽으로 이동 */
+  .progress__fill img { animation-name: fill-grow; }
+  .progress__label { animation-name: label-move; }
+
+  /* 라벨 텍스트 교체 */
+  .progress__label-text--from { animation-name: text-out; }
+  .progress__label-text--to   { animation-name: text-in; }
+
+  /* 연도 교체 */
+  .scene__year-img--from { animation-name: year-out; }
+  .scene__year-img--to   { animation-name: year-in; }
+
+  /* 휴대폰 교체 */
+  .scene__phone-img--from { animation-name: phone-out; }
+  .scene__phone-img--to   { animation-name: phone-in; }
+}
+
+/* ---- 장면 숨김 : 자기 구간이 끝나는 순간 숨김 (다음 장면은 이미 아래에 그려져 있음) ---- */
+@keyframes scene-hide {
+  0%, 99.99% { visibility: visible; }
+  100%       { visibility: hidden; }
+}
+
+/* ---- 프로그레스 ---- */
+@keyframes fill-grow {
+  0%, 15%   { transform: translateX(calc(var(--u) * (var(--fill-from) - var(--fill-to)))); }
+  60%, 100% { transform: translateX(0); }
+}
+
+@keyframes label-move {
+  0%, 15%   { transform: translateX(0); }
+  60%, 100% { transform: translateX(calc(var(--u) * (var(--label-to) - var(--label-from)))); }
+}
+
+@keyframes text-out {
+  0%, 15%   { opacity: 1; }
+  37%, 100% { opacity: 0; }
+}
+
+@keyframes text-in {
+  0%, 38%   { opacity: 0.01; }
+  60%, 100% { opacity: 1; }
+}
+
+/* ---- 연도 : 순차 페이드 (이전이 사라진 뒤 다음이 나타남) + 블러 ----
+   15~37% : 이전 이미지 사라짐 / 37~38% : 빈 구간 / 38~60% : 다음 이미지 나타남
+   * 나타나기 전(0~37.9%)에는 opacity 0.01 + 필터 없음 : 미리 디코딩만 해 두고 블러 계산은 하지 않음 */
+@keyframes year-out {
+  0%, 15%   { opacity: 0.95; transform: translateY(0); filter: blur(0); }
+  37%, 100% { opacity: 0;    transform: translateY(calc(var(--u) * -24)); filter: blur(calc(var(--u) * 16)); }
+}
+
+@keyframes year-in {
+  0%, 37.9% { opacity: 0.01; transform: translateY(calc(var(--u) * 24)); filter: none; }
+  38%       { opacity: 0.01; transform: translateY(calc(var(--u) * 24)); filter: blur(calc(var(--u) * 16)); }
+  60%, 100% { opacity: 0.95; transform: translateY(0); filter: blur(0); }
+}
+
+/* ---- 휴대폰 : 순차 페이드 + 블러 + 살짝 슬라이드 ---- */
+@keyframes phone-out {
+  0%, 15%   { opacity: 1; transform: translateX(0) scale(1); filter: blur(0); }
+  37%, 100% { opacity: 0; transform: translateX(calc(var(--u) * -80)) scale(0.97); filter: blur(calc(var(--u) * 12)); }
+}
+
+@keyframes phone-in {
+  0%, 37.9% { opacity: 0.01; transform: translateX(calc(var(--u) * 80)) scale(0.97); filter: none; }
+  38%       { opacity: 0.01; transform: translateX(calc(var(--u) * 80)) scale(0.97); filter: blur(calc(var(--u) * 12)); }
+  60%, 100% { opacity: 1; transform: translateX(0) scale(1); filter: blur(0); }
+}
+
+/* =========================================================
+   8-2. 스크롤 연동 : JS 방식 (js/script.js 가 --p 를 넣어 줄 때만 적용)
+   - html.js-scroll 이 붙으면 위의 animation-timeline 을 끄고,
+     같은 키프레임을 "일시정지 + 음수 delay(= --p 초)" 로 재생합니다.
+   - --p : 장면(.scene-track)별 스크롤 진행도 0~1
+   ========================================================= */
+html.js-scroll .scene-track:not(:last-child) .scene,
+html.js-scroll .scene__year-img,
+html.js-scroll .scene__phone-img,
+html.js-scroll .progress__fill img,
+html.js-scroll .progress__label,
+html.js-scroll .progress__label-text {
+  animation-timeline: auto;
+  animation-range: normal;
+  animation-duration: 1s;
+  animation-play-state: paused;
+  animation-delay: calc(var(--p, 0) * -1s);
+  animation-fill-mode: both;
+  animation-timing-function: ease-in-out;
+}
+
+html.js-scroll .scene-track:not(:last-child) .scene { animation-timing-function: linear; }
+
+/* 애니메이션 이름 (스크롤 연동 미지원 브라우저에서는 위의 @supports 블록이 적용되지 않으므로 여기서 지정) */
+html.js-scroll .scene-track:not(:last-child) .scene { animation-name: scene-hide; }
+html.js-scroll .progress__fill img                 { animation-name: fill-grow; }
+html.js-scroll .progress__label                    { animation-name: label-move; }
+html.js-scroll .progress__label-text--from         { animation-name: text-out; }
+html.js-scroll .progress__label-text--to           { animation-name: text-in; }
+html.js-scroll .scene__year-img--from              { animation-name: year-out; }
+html.js-scroll .scene__year-img--to                { animation-name: year-in; }
+html.js-scroll .scene__phone-img--from             { animation-name: phone-out; }
+html.js-scroll .scene__phone-img--to               { animation-name: phone-in; }
+
+/* =========================================================
+   9. 접근성 : 모션 최소화 설정 시 스크롤 연동 제거 (장면을 위아래로 나열)
+   ========================================================= */
+@media (prefers-reduced-motion: reduce) {
+  .scene-track { height: auto; }
+  .scene-track + .scene-track { margin-top: 0; }
+  .scene { position: relative; animation: none !important; }
+
+  .scene__year-img,
+  .scene__phone-img,
+  .progress__fill,
+  .progress__label,
+  .progress__label-text { animation: none !important; }
+}
