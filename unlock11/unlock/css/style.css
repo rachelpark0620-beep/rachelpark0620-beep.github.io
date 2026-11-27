@@ -1,0 +1,675 @@
+/* ==========================================================
+   Slide to unlock
+   기준 좌표: 베젤 원본 1824 x 990 (모든 위치/크기는 % 환산)
+   ========================================================== */
+
+/* ---------- 1. Reset & 공통 ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { margin: 0; height: 100%; }
+
+body {
+  background: #f9f9f9;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  -webkit-user-drag: none;   /* 이미지 기본 드래그 방지 */
+  user-select: none;
+}
+
+button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* 디바이스 내부 절대배치 요소 공통 클래스 */
+.item {
+  position: absolute;
+  height: auto;
+}
+
+/* 잠금 해제 후에는 휠/스와이프가 페이지 스크롤이 아닌 장면 전환에 쓰이도록 고정 */
+html.is-fixed,
+html.is-fixed body {
+  overflow: hidden;
+}
+
+.svg-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* ---------- 2. 페이지 레이아웃 ---------- */
+.page {
+  width: 100%;
+  max-width: 1920px;          /* 최대 너비 */
+  margin: 0 auto;
+  padding: 2.5%;              /* 1920px 기준 좌우 48px */
+}
+
+/* ---------- 3. 디바이스(베젤) ---------- */
+.device {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1824 / 990;
+
+  /* 3단계(걷기) 공통 값: 이동 시간 / 가속 곡선 (JS도 이 시간을 읽어서 사용) */
+  --walk-time: 4s;
+  --walk-ease: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* 4단계(소파 장면) 전환 시간 */
+  --sit-fade: 0.9s;
+
+  /* 5단계(휴대폰 장면) 전환: 스크롤하면 앉은 인물 쪽으로 확대되며 다음 장면으로 이어짐 */
+  --phone-zoom: 4;                                   /* 확대 배율 */
+  --phone-zoom-time: 4.6s;                           /* 확대되는 시간 (확대 도중 자막이 쳐질 시간을 확보) */
+  --phone-zoom-ease: cubic-bezier(0.35, 0, 0.45, 1); /* 천천히 시작해서 부드럽게 멈추는 곡선 */
+  --phone-card-delay: 3.4s;                          /* 확대가 시작된 뒤 휴대폰 카드가 나타나기 시작하는 시점 */
+  --phone-zoom-back-time: 1.8s;                      /* 되돌아갈 때 축소되는 시간 */
+}
+
+/* 움직이는 요소들이 베젤(둥근 화면) 밖으로 나가지 않도록 잘라냄 */
+.stage {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0.9% 0.5% round 2% / 3.6%);
+}
+
+.device__bezel {
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- 4. 상단 상태바 ---------- */
+/* 장면 영상(4단계)이 화면 전체를 덮어도 상태바는 항상 위에 보이도록 */
+.statusbar .item { z-index: 2; }
+
+.statusbar__signal  { left: calc(47   / 1824 * 100%); top: calc(40 / 990 * 100%); width: calc(82  / 1824 * 100%); }
+.statusbar__mail    { left: calc(168  / 1824 * 100%); top: calc(42 / 990 * 100%); width: calc(67  / 1824 * 100%); }
+.statusbar__loading { left: calc(328  / 1824 * 100%); top: calc(46 / 990 * 100%); width: calc(143 / 1824 * 100%); }
+.statusbar__speaker { left: calc(841  / 1824 * 100%); top: calc(39 / 990 * 100%); width: calc(142 / 1824 * 100%); }
+.statusbar__lock    { left: calc(1613 / 1824 * 100%); top: calc(48 / 990 * 100%); width: calc(25  / 1824 * 100%); }
+.statusbar__battery { left: calc(1677 / 1824 * 100%); top: calc(40 / 990 * 100%); width: calc(105 / 1824 * 100%); }
+
+/* ---------- 5. 중앙 별 ---------- */
+.star {
+  left: calc(876 / 1824 * 100%);
+  top:  calc(441 / 990  * 100%);
+  width: calc(73 / 1824 * 100%);
+}
+
+/* ---------- 6. 하단 슬라이더 ---------- */
+.slider {
+  position: absolute;
+  left:  calc(412 / 1824 * 100%);
+  top:   calc(816 / 990  * 100%);
+  width: calc(997 / 1824 * 100%);
+  aspect-ratio: 997 / 98;
+}
+
+.slider__bar {
+  width: 100%;
+  height: 100%;
+}
+
+.slider__handle {
+  position: absolute;
+  left: calc(23  / 997 * 100%);
+  top:  calc(11  / 98  * 100%);
+  width: calc(132 / 997 * 100%);
+}
+
+.slider__text {
+  position: absolute;
+  left: calc(188 / 997 * 100%);
+  top:  calc(35  / 98  * 100%);
+  width: calc(231 / 997 * 100%);
+  pointer-events: none;
+}
+
+/* ---------- 7. 상태바: prologue (잠금 해제 후 lock 대체) ---------- */
+.statusbar__lock {
+  transition: opacity 0.4s ease;
+}
+
+.statusbar__prologue {
+  left: calc(1459 / 1824 * 100%);
+  top:  calc(48   / 990  * 100%);
+  width: calc(128 / 1824 * 100%);
+  opacity: 0;
+  transition: opacity 0.7s ease 0.3s;
+}
+
+/* ---------- 8. 인물 + 액자 프레임 ---------- */
+.intro {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  pointer-events: none;
+  transition: transform 1s cubic-bezier(0.65, 0, 0.35, 1) 0.15s;   /* 되돌아올 때 */
+}
+
+.intro__frame {
+  left: calc(558 / 1824 * 100%);
+  top:  calc(155 / 990  * 100%);
+  width: calc(711 / 1824 * 100%);
+  opacity: 0;
+  /* 프레임이 위쪽부터 시계방향으로 그려지는 마스크 */
+  -webkit-mask-image: conic-gradient(#000 var(--p), transparent calc(var(--p) + 15deg));
+          mask-image: conic-gradient(#000 var(--p), transparent calc(var(--p) + 15deg));
+}
+
+.intro__person {
+  left: calc(842 / 1824 * 100%);
+  top:  calc(316 / 990  * 100%);
+  width: calc(146 / 1824 * 100%);
+  opacity: 0;
+}
+
+@property --p {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 375deg;
+}
+
+/* ---------- 9. 타이핑 문구 ---------- */
+.typing {
+  margin: 0;
+  transition: opacity 0.5s ease;
+}
+
+.typing--intro {
+  transition: opacity 0.5s ease 0.8s;   /* 되돌아올 때: 이동이 끝날 즈음 다시 나타남 */
+  left: calc(737 / 1824 * 100%);
+  top:  calc(849 / 990  * 100%);
+  width: calc(345 / 1824 * 100%);
+}
+
+.typing--profile {
+  opacity: 0;                           /* 스크롤 전에는 숨김, 되돌아갈 때 페이드아웃 */
+  left: calc(632 / 1824 * 100%);
+  top:  calc(847 / 990  * 100%);
+  width: calc(561 / 1824 * 100%);
+}
+
+.typing--profile .typing__cursor {
+  left:  calc(569 / 561 * 100%);
+  width: calc(18  / 561 * 100%);
+}
+
+.typing__text {
+  width: 100%;
+  /* 오른쪽에서부터 가려둔 상태 → JS가 --hidden 값을 줄여가며 글자를 드러냄 */
+  clip-path: inset(0 var(--hidden, 100%) 0 0);
+}
+
+/* 문장 끝에 생기는 언더바 */
+.typing__cursor {
+  position: absolute;
+  left:   calc(353 / 345 * 100%);
+  top:    calc(31  / 36  * 100%);
+  width:  calc(18  / 345 * 100%);
+  height: calc(3   / 36  * 100%);
+  background: #fff;
+  opacity: 0;
+}
+
+.typing.is-done .typing__cursor {
+  animation: cursor-blink 1s steps(1) infinite;
+}
+
+/* ---------- 10. 슬라이더 인터랙션 ---------- */
+.slider {
+  transition: opacity 0.5s ease;
+}
+
+.slider__handle {
+  z-index: 2;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.3s ease;     /* 놓았을 때 원위치로 복귀 */
+}
+
+.slider__handle.is-dragging {
+  cursor: grabbing;
+  transition: none;                    /* 드래그 중에는 즉시 따라감 */
+}
+
+.slider__handle img {
+  width: 100%;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.slider__text {
+  z-index: 1;
+}
+
+/* ---------- 11. 잠금 해제 상태 (.is-unlocked) ---------- */
+.is-unlocked .slider {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.is-unlocked .statusbar__lock     { opacity: 0; }
+.is-unlocked .statusbar__prologue { opacity: 1; }
+
+.is-unlocked .star {
+  animation: star-burst 1.3s cubic-bezier(0.5, 0, 0.9, 0.6) forwards;
+}
+
+.is-unlocked .intro__person {
+  animation: person-appear 1.3s ease-out 0.7s forwards;
+}
+
+.is-unlocked .intro__frame {
+  animation: frame-draw 1.6s ease-in-out 1.8s forwards;
+}
+
+/* ---------- 12. 키프레임 ---------- */
+@keyframes star-burst {
+  0%   { transform: scale(1);   opacity: 1; filter: brightness(1); }
+  60%  { transform: scale(5.5); opacity: 1; filter: brightness(2); }
+  100% { transform: scale(9);   opacity: 0; filter: brightness(3); }
+}
+
+@keyframes person-appear {
+  from { opacity: 0; transform: scale(0.5); filter: blur(14px) brightness(3); }
+  to   { opacity: 1; transform: scale(1);   filter: blur(0)    brightness(1); }
+}
+
+@keyframes frame-draw {
+  from { --p: -15deg; opacity: 0; transform: scale(1.04); }
+  15%  { opacity: 1; }
+  to   { --p: 375deg; opacity: 1; transform: scale(1); }
+}
+
+@keyframes cursor-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+/* ---------- 13. 클립 ---------- */
+.clip {
+  left: calc(362 / 1824 * 100%);
+  top:  calc(201 / 990  * 100%);
+  width: calc(42 / 1824 * 100%);
+  transform-origin: 50% 90%;      /* 프레임에 꽂힌 아랫부분을 축으로 흔들림 */
+  /* 기본(스크롤 전 / 되돌아올 때): 빠르게 사라짐 */
+  opacity: 0;
+  translate: 0 -24px;
+  scale: 0.8;
+  transition: opacity 0.4s ease, translate 0.4s ease, scale 0.4s ease;
+}
+
+/* ---------- 14. 프로필 칸 ---------- */
+.profile {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.profile__item {
+  left: calc(1005 / 1824 * 100%);
+  width: calc(558 / 1824 * 100%);
+  /* 기본(스크롤 전 / 되돌아올 때): 아래 칸부터 차례로 사라짐 */
+  opacity: 0;
+  translate: 0 -14px;
+  transition: opacity 0.4s ease, translate 0.4s ease;
+  transition-delay: calc((3 - var(--i)) * 0.1s);
+}
+
+.profile__item img { width: 100%; }
+
+.profile__item--name       { --i: 0; top: calc(258 / 990 * 100%); }
+.profile__item--birth      { --i: 1; top: calc(377 / 990 * 100%); }
+.profile__item--occupation { --i: 2; top: calc(497 / 990 * 100%); }
+.profile__item--hobby      { --i: 3; top: calc(617 / 990 * 100%); }
+
+/* ---------- 15. 스크롤 상태 (.is-scrolled) ----------
+   .is-scrolled 를 붙이면 앞으로, 떼면 같은 경로로 되돌아감 */
+
+/* 사람 + 프레임이 왼쪽으로 이동 */
+.is-scrolled .intro {
+  transform: translateX(calc(-355 / 1824 * 100%));
+  transition-delay: 0s;
+}
+
+/* 1단계 문구는 사라지고, 2단계 문구가 나타남 */
+.is-scrolled .typing--intro {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.is-scrolled .typing--profile { opacity: 1; }
+
+/* 클립: 프레임이 자리 잡은 뒤 등장 → 좌우로 살짝 흔들림 */
+.is-scrolled .clip {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+  transition: opacity 0.7s ease-out 1s, translate 0.7s ease-out 1s, scale 0.7s ease-out 1s;
+  animation: clip-sway 2.6s ease-in-out 1.7s infinite;
+}
+
+/* 프로필 칸: 위에서부터 순서대로 등장 */
+.is-scrolled .profile__item {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity 0.6s ease-out, translate 0.6s ease-out;
+  transition-delay: calc(0.5s + var(--i) * 0.45s);
+}
+
+/* ---------- 16. 키프레임 (스크롤 단계) ---------- */
+@keyframes clip-sway {
+  0%, 100% { rotate: 0deg; }
+  25%      { rotate: 5deg; }
+  75%      { rotate: -5deg; }
+}
+
+/* ---------- 17. 집 (3단계) ---------- */
+.town {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  pointer-events: none;
+  transform: translateX(calc(1500 / 1824 * 100%));   /* 처음에는 화면 오른쪽 밖 */
+  /* 5단계 확대의 중심점: 앉은 인물이 든 휴대폰 근처 */
+  transform-origin: calc(918 / 1824 * 100%) calc(540 / 990 * 100%);
+}
+
+.town__house {
+  left: calc(583 / 1824 * 100%);
+  top:  calc(209 / 990  * 100%);
+  width: calc(656 / 1824 * 100%);
+}
+
+/* ---------- 18. 걷는 인물 영상 ---------- */
+/* 첫 프레임의 인물이 기존 인물 PNG와 같은 크기/위치로 겹치도록 배치 */
+.walker {
+  left: calc(403.4 / 1824 * 100%);
+  top:  calc(296.8 / 990  * 100%);
+  width: calc(337.5 / 1824 * 100%);
+  aspect-ratio: 640 / 720;
+  transform-origin: 46.6% 95.1%;     /* 발 위치를 기준으로 작아짐 */
+  opacity: 0;
+}
+
+.walker__video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: url(#key-black);           /* 검은 배경 투명 처리 */
+  pointer-events: none;
+}
+
+.walker__video--rev { visibility: hidden; }
+.walker.is-reverse .walker__video--fwd { visibility: hidden; }
+.walker.is-reverse .walker__video--rev { visibility: visible; }
+
+/* ---------- 19. 타이핑 문구 (3단계: 일상) ---------- */
+.typing--day {
+  opacity: 0;
+  left: calc(696 / 1824 * 100%);
+  top:  calc(848 / 990  * 100%);
+  width: calc(433 / 1824 * 100%);
+}
+
+.typing--day .typing__cursor {
+  left:  calc(441 / 433 * 100%);
+  width: calc(18  / 433 * 100%);
+}
+
+/* ---------- 20. 3단계 상태 ----------
+   JS가 아래 클래스를 순서대로 붙였다 뗍니다.
+   .is-walk      프로필 요소들이 사라짐 (T=0)
+   .is-walking   인물 PNG → 영상으로 교체, 프레임은 왼쪽으로 / 집은 오른쪽에서 / 인물은 작아지며 이동
+   .is-man-out   기존 인물 PNG 숨김
+   .is-sit       디졸브 전환: 걷는 인물이 서서히 사라지고 소파에 앉은 인물이 나타남
+   .is-sit-back  소파 장면에서 되돌아가는 동안 붙는 보조 클래스
+   .is-phone     5단계: 집이 앉은 인물 쪽으로 확대되며 휴대폰 장면으로 이어짐
+   .is-phone-back 휴대폰 장면에서 되돌아가는 동안 붙는 보조 클래스
+   .is-caption-off 확대 도중 자막이 사라질 때
+   .is-reversing 되돌아가는 중 (역재생 영상)
+   .is-rewind    되돌아갈 때 프로필 요소가 늦게 다시 나타나도록 지연 */
+
+/* 프로필 칸: 위에서부터 차례로 사라짐 */
+.is-walk .profile__item {
+  opacity: 0;
+  translate: 0 -14px;
+  transition: opacity 0.4s ease, translate 0.4s ease;
+  transition-delay: calc(var(--i) * 0.08s);
+}
+
+.is-walk .clip {
+  opacity: 0;
+  translate: 0 -24px;
+  scale: 0.8;
+  transition: opacity 0.4s ease, translate 0.4s ease, scale 0.4s ease;
+  transition-delay: 0s;
+}
+
+.is-walk .typing--profile { opacity: 0; }
+
+/* 기존 인물 PNG는 영상으로 교체되는 동안 숨김 (애니메이션 opacity와 충돌하지 않도록 visibility 사용) */
+.is-man-out .intro__person { visibility: hidden; }
+
+/* 걷기: 카메라가 인물을 따라가는 느낌 → 프레임은 왼쪽으로, 집은 오른쪽에서 들어옴 */
+.is-walking .intro { transform: translateX(calc(-1300 / 1824 * 100%)); }
+.is-walking .town  { transform: none; }
+
+.is-walking .walker {
+  opacity: 1;
+  translate: 40.5% -12.7%;           /* 문 앞으로 이동 */
+  scale: 0.436;                      /* 멀어지며 작아짐 */
+}
+
+.is-walking .intro,
+.is-reversing .intro,
+.is-walking .town,
+.is-reversing .town {
+  transition: transform var(--walk-time) var(--walk-ease);
+}
+
+.is-walking .walker,
+.is-reversing .walker {
+  transition: translate var(--walk-time) var(--walk-ease), scale var(--walk-time) var(--walk-ease);
+}
+
+.is-reversing .walker { opacity: 1; }
+
+/* 일상 문구는 걷기 시작과 함께 활성화 (글자는 JS가 타이핑) */
+.is-walking .typing--day {
+  opacity: 1;
+  transition: opacity 0.6s ease 0.3s; /* 소파 장면에서 되돌아올 때 서서히 나타남 */
+}
+
+/* 되돌아갈 때: 프레임이 거의 돌아온 뒤에 프로필 요소들이 다시 나타남 */
+.is-rewind .profile__item   { transition-delay: calc(2.8s + var(--i) * 0.3s); }
+.is-rewind .clip            { transition-delay: 3.6s; }
+.is-rewind .typing--profile { transition-delay: 3.3s; }
+
+/* ---------- 21. 소파에 앉은 인물 (4단계: 컷 전환) ---------- */
+/* 집(.town) 안에 있으므로 집과 같은 좌표계(1824x990)를 씀 */
+.town__sitter {
+  left: calc(868 / 1824 * 100%);
+  top:  calc(498 / 990  * 100%);
+  width: calc(129 / 1824 * 100%);
+  opacity: 0;
+  transition: opacity var(--sit-fade) ease 0.2s;   /* 걷는 인물이 사라지기 시작한 뒤 서서히 나타남 */
+}
+
+/* ---------- 22. 타이핑 문구 (4단계: 휴식) ---------- */
+.typing--rest {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  left: calc(557 / 1824 * 100%);
+  top:  calc(846 / 990  * 100%);
+  width: calc(709 / 1824 * 100%);
+}
+
+.typing--rest .typing__cursor {
+  left:  calc(717 / 709 * 100%);
+  width: calc(18  / 709 * 100%);
+}
+
+/* ---------- 23. 4단계 상태 (.is-sit) : 디졸브 전환 ----------
+   걷는 인물/일상 문구가 서서히 사라지고, 소파에 앉은 인물/휴식 문구가 나타남 */
+.is-sit .town__sitter { opacity: 1; }
+
+.is-sit .walker {
+  opacity: 0;
+  transition: opacity calc(var(--sit-fade) * 0.8) ease;
+}
+
+.is-sit .typing--day {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.is-sit .typing--rest {
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+
+/* 되돌아갈 때(.is-sit 제거): 앉은 인물이 사라지며 문 앞 인물이 서서히 다시 나타남 */
+.is-sit-back .walker {
+  transition: opacity calc(var(--sit-fade) * 0.8) ease 0.2s;
+}
+
+/* 문구가 나오기 전: 글자가 시작될 자리에서 언더바만 먼저 깜빡임 */
+.typing--rest.is-waiting .typing__cursor {
+  left: 0;
+  animation: cursor-blink 0.65s steps(1) infinite;
+}
+
+/* ---------- 24. 상태바: 2008 (5단계에서 prologue 대체) ---------- */
+.statusbar__year {
+  left: calc(1458 / 1824 * 100%);
+  top:  calc(46   / 990  * 100%);
+  width: calc(81  / 1824 * 100%);
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+/* ---------- 25. 휴대폰 장면 (5단계) ----------
+   배경(방 선화) → 큰 2008 → 휴대폰을 쥔 손 순서로 겹친 카드.
+   세 이미지는 같은 크기(1087x602)라 같은 자리에 겹침 */
+.phone-scene {
+  left: calc(366 / 1824 * 100%);
+  top:  calc(174 / 990  * 100%);
+  width: calc(1087 / 1824 * 100%);
+  aspect-ratio: 1087 / 602;
+  margin: 0;
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.55;                                       /* 처음엔 작게 → 확대가 이어지는 느낌으로 커지며 등장 */
+  transition: opacity 0.6s ease, scale 0.6s ease;    /* 되돌아갈 때 */
+}
+
+.phone-scene img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- 26. 타이핑 자막 / 문구 (5단계) ---------- */
+/* 확대 도중에 나오는 자막: 그동안의 문구들과 같은 자리, 가운데 정렬 */
+.typing--caption {
+  opacity: 0;
+  left: calc(645 / 1824 * 100%);
+  top:  calc(846 / 990  * 100%);
+  width: calc(533 / 1824 * 100%);
+}
+
+.typing--caption .typing__cursor {
+  left:  calc(541 / 533 * 100%);
+  width: calc(18  / 533 * 100%);
+}
+
+/* 2008년 휴대폰 문구 */
+.typing--phone {
+  opacity: 0;
+  left: calc(531 / 1824 * 100%);
+  top:  calc(843 / 990  * 100%);
+  width: calc(760 / 1824 * 100%);
+}
+
+.typing--phone .typing__cursor {
+  left:  calc(768 / 760 * 100%);
+  width: calc(18  / 760 * 100%);
+}
+
+/* ---------- 27. 5단계 상태 (.is-phone) ----------
+   1) 소파 문구가 사라지고 집이 앉은 인물 쪽으로 점점 빨려 들어가듯 확대
+   2) 확대가 한창일 때 휴대폰 카드가 커지며 나타나고 집은 사라짐 (확대가 이어지는 느낌)
+   3) 상태바 prologue → 2008, 카드가 자리 잡으면 문구 타이핑 */
+.is-phone .typing--rest {
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.is-phone .typing--phone { opacity: 1; }
+.is-phone .typing--caption { opacity: 1; }
+
+/* 자막을 다 치고 잠시 읽을 시간이 지나면 사라짐 (그 자리에서 다음 문구가 이어짐) */
+.is-caption-off .typing--caption {
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.is-phone .town {
+  transform: scale(var(--phone-zoom));
+  opacity: 0;
+  filter: blur(2px);
+  transition:
+    transform var(--phone-zoom-time) var(--phone-zoom-ease),
+    opacity 0.9s ease var(--phone-card-delay),
+    filter var(--phone-zoom-time) ease;
+}
+
+.is-phone .phone-scene {
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity 0.9s ease var(--phone-card-delay),
+    scale 1.3s cubic-bezier(0.2, 0.7, 0.2, 1) var(--phone-card-delay);
+}
+
+.is-phone .statusbar__prologue {
+  opacity: 0;
+  transition: opacity 0.6s ease var(--phone-card-delay);
+}
+
+.is-phone .statusbar__year {
+  opacity: 1;
+  transition: opacity 0.6s ease calc(var(--phone-card-delay) + 0.3s);
+}
+
+/* 되돌아갈 때(.is-phone 제거): 카드가 사라지고 집이 확대에서 풀리며 돌아옴 */
+.is-phone-back .town {
+  transition:
+    transform var(--phone-zoom-back-time) cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.8s ease 0.3s,
+    filter 0.8s ease 0.3s;
+}
+
+.is-phone-back .typing--rest {
+  transition: opacity 0.6s ease 1.2s;               /* 확대가 거의 풀린 뒤 소파 문구가 다시 나타남 */
+}
