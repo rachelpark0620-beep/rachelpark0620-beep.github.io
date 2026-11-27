@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Slide to unlock</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- 영상 검은 배경 → 투명 처리용 필터 (인물 뒤로 프레임/집 선이 비치도록) -->
+  <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <filter id="key-black" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix"
+        values="1 0 0 0 0
+                0 1 0 0 0
+                0 0 1 0 0
+                10 10 10 0 -1.4"/>
+    </filter>
+  </svg>
+
+  <main class="page">
+    <section class="device" aria-label="잠금 화면">
+
+      <!-- 화면 프레임(베젤 + 검은 화면) -->
+      <img class="device__bezel" src="images/bezel.png" alt="">
+
+      <!-- 상단 상태바 -->
+      <header class="statusbar">
+        <img class="item statusbar__signal"  src="images/signal.png"  alt="신호 세기">
+        <img class="item statusbar__mail"    src="images/mail.png"    alt="새 메일">
+        <img class="item statusbar__loading" src="images/loading.png" alt="Loading...">
+        <img class="item statusbar__speaker" src="images/speaker.png" alt="">
+        <img class="item statusbar__lock"    src="images/lock.png"    alt="잠금">
+        <img class="item statusbar__prologue" src="images/prologue.png" alt="prologue">
+        <img class="item statusbar__year"     src="images/year-2008.png" alt="2008">
+        <img class="item statusbar__battery" src="images/battery.png" alt="배터리">
+      </header>
+
+      <!-- 중앙 별 -->
+      <img class="item star" src="images/star.png" alt="">
+
+      <!-- 장면 영역: 화면 밖으로 나가는 요소는 베젤 안쪽에서 잘림 -->
+      <div class="stage">
+
+      <!-- 인물 + 액자 프레임 -->
+      <figure class="intro">
+        <img class="item intro__frame"  src="images/frame.png"  alt="">
+        <img class="item intro__person" src="images/person.png" alt="David">
+      </figure>
+
+      <!-- 클립 (스크롤 후 등장, 좌우로 흔들림) -->
+      <img class="item clip" src="images/clip.png" alt="">
+
+      <!-- 프로필 칸 (스크롤 후 위에서부터 순서대로 등장) -->
+      <ul class="profile">
+        <li class="item profile__item profile__item--name">
+          <img src="images/profile-name.png" alt="Name: 데이비드">
+        </li>
+        <li class="item profile__item profile__item--birth">
+          <img src="images/profile-birth.png" alt="Birth: 1967.05.13">
+        </li>
+        <li class="item profile__item profile__item--occupation">
+          <img src="images/profile-occupation.png" alt="Occupation: 교사">
+        </li>
+        <li class="item profile__item profile__item--hobby">
+          <img src="images/profile-hobby.png" alt="Hobby: 영화 보기">
+        </li>
+      </ul>
+
+      <!-- 집 (3단계: 오른쪽에서 들어옴) + 소파에 앉은 인물 (4단계: 컷 전환으로 등장) -->
+      <figure class="town">
+        <img class="item town__house"  src="images/house.png" alt="David씨의 방">
+        <img class="item town__sitter" src="images/sitting-man.png" alt="휴대폰을 하며 쉬고 있는 David">
+      </figure>
+
+      <!-- 걸어가는 인물 영상 (3단계) : 정방향 / 되돌아갈 때 역방향 -->
+      <div class="item walker" aria-hidden="true">
+        <video class="walker__video walker__video--fwd" src="video/walk.mp4"
+               muted playsinline preload="auto" tabindex="-1"></video>
+        <video class="walker__video walker__video--rev" src="video/walk-rev.mp4"
+               muted playsinline preload="auto" tabindex="-1"></video>
+      </div>
+
+      <!-- 휴대폰 장면 (5단계): 앞 장면에서 확대되며 자연스럽게 이어짐. 아래 3장이 같은 크기로 겹쳐짐 -->
+      <figure class="item phone-scene">
+        <img class="phone-scene__bg"    src="images/phone-bg.png"    alt="">
+        <img class="phone-scene__year"  src="images/phone-year.png"  alt="2008">
+        <img class="phone-scene__hands" src="images/phone-hands.png" alt="휴대폰을 쥔 두 손">
+      </figure>
+
+      </div><!-- /.stage -->
+
+      <!-- 타이핑 문구 (1단계: 소개) -->
+      <p class="item typing typing--intro">
+        <img class="typing__text" src="images/intro-text.png" alt="David씨를 소개합니다.">
+        <span class="typing__cursor" aria-hidden="true"></span>
+      </p>
+
+      <!-- 타이핑 문구 (2단계: 프로필) -->
+      <p class="item typing typing--profile">
+        <img class="typing__text" src="images/profile-text.png" alt="David씨가 직접 작성한 프로필입니다.">
+        <span class="typing__cursor" aria-hidden="true"></span>
+      </p>
+
+      <!-- 타이핑 문구 (3단계: 일상) -->
+      <p class="item typing typing--day">
+        <img class="typing__text" src="images/day-text.png" alt="David씨의 일상은 어떨까요?">
+        <span class="typing__cursor" aria-hidden="true"></span>
+      </p>
+
+      <!-- 타이핑 문구 (4단계: 휴식) -->
+      <p class="item typing typing--rest">
+        <img class="typing__text" src="images/rest-text.png" alt="David씨는 주로 휴대폰을 하며 휴식을 취합니다.">
+        <span class="typing__cursor" aria-hidden="true"></span>
+      </p>
+
+      <!-- 타이핑 자막 (5단계 확대 도중: 휴대폰 구경) -->
+      <p class="item typing typing--caption">
+        <img class="typing__text" src="images/phone-caption.png" alt="David씨의 휴대폰을 구경해볼까요?">
+        <span class="typing__cursor" aria-hidden="true"></span>
+      </p>
+
+      <!-- 타이핑 문구 (5단계: 2008년 휴대폰) -->
+      <p class="item typing typing--phone">
+        <img class="typing__text" src="images/phone-text.png" alt="David씨가 2008년에 사용한 첫번째 휴대폰입니다.">
+        <span class="typing__cursor" aria-hidden="true"></span>
+      </p>
+
+      <!-- 하단 슬라이더 -->
+      <footer class="slider">
+        <img class="slider__bar" src="images/slider-bar.png" alt="">
+        <button class="slider__handle" type="button" aria-label="밀어서 잠금 해제">
+          <img src="images/slider-handle.png" alt="" draggable="false">
+        </button>
+        <img class="slider__text" src="images/slide-text.png" alt="slide to unlock">
+      </footer>
+
+    </section>
+  </main>
+
+  <script src="js/script.js"></script>
+</body>
+</html>
